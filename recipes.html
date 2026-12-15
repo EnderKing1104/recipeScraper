@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Recipes</title>
+<style>
+  :root {
+    --bg: #faf7f2; --surface: #ffffff; --ink: #2b2622; --muted: #7a7068;
+    --line: #e8e1d7; --accent: #c2512f; --accent-ink: #ffffff; --chip: #f1ebe2;
+    --shadow: 0 1px 2px rgba(60,40,20,.06), 0 4px 14px rgba(60,40,20,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1714; --surface: #242019; --ink: #f1ebe2; --muted: #a39a8f;
+      --line: #3a342c; --accent: #e07a58; --accent-ink: #1a1714; --chip: #2f2a22;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.3);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    padding: 0 max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left));
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  header { padding: 28px 0 12px; }
+  h1 { font: 700 30px/1.1 "New York", Georgia, serif; margin: 0 0 14px; letter-spacing: -.01em; }
+  .search {
+    width: 100%; padding: 12px 14px; font: inherit; color: var(--ink);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  }
+  .search:focus-visible, button:focus-visible, .chip:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  .filters { margin: 16px 0 8px; display: grid; gap: 10px; }
+  .group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .group-label {
+    font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); min-width: 64px;
+  }
+  .chip {
+    border: 1px solid var(--line); background: var(--chip); color: var(--ink);
+    padding: 6px 12px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .bar { display: flex; justify-content: space-between; align-items: center; margin: 14px 0; color: var(--muted); font-size: 14px; gap: 12px; flex-wrap: wrap; }
+  .bar select, .linkbtn {
+    font: inherit; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px;
+  }
+  .linkbtn { cursor: pointer; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+    box-shadow: var(--shadow); text-align: left; padding: 0; cursor: pointer; font: inherit; color: inherit;
+    display: flex; flex-direction: column; transition: transform .12s ease;
+  }
+  .card:hover { transform: translateY(-2px); }
+  .card-top {
+    height: 84px; display: flex; align-items: center; justify-content: center; font-size: 38px;
+  }
+  .card-body { padding: 14px 16px 16px; display: grid; gap: 8px; }
+  .card h2 { font: 600 18px/1.25 "New York", Georgia, serif; margin: 0; }
+  .meta { color: var(--muted); font-size: 13px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { font-size: 12px; background: var(--chip); padding: 2px 8px; border-radius: 6px; color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); padding: 60px 0; }
+
+  dialog {
+    border: none; border-radius: 18px; padding: 0; max-width: 680px; width: calc(100% - 24px);
+    max-height: calc(100dvh - 24px); background: var(--surface); color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.35);
+  }
+  dialog::backdrop { background: rgba(20,14,8,.5); }
+  .d-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 22px 24px 0; }
+  .d-head h2 { font: 700 26px/1.15 "New York", Georgia, serif; margin: 0; }
+  .close { border: none; background: var(--chip); color: var(--ink); width: 36px; height: 36px; border-radius: 50%; font-size: 18px; cursor: pointer; flex: none; }
+  .d-body { padding: 10px 24px 26px; display: grid; gap: 18px; }
+  .d-body h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
+  .ing { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+  .ing label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .ing input { margin-top: 5px; accent-color: var(--accent); }
+  .ing input:checked + span { text-decoration: line-through; color: var(--muted); }
+  ol.steps { padding-left: 22px; margin: 0; display: grid; gap: 8px; }
+  .notes { white-space: pre-wrap; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>My Recipes</h1>
+    <input id="q" class="search" type="search" placeholder="Search recipes or ingredients…" aria-label="Search recipes">
+    <div class="filters" id="filters"></div>
+  </header>
+  <div class="bar">
+    <span id="count"></span>
+    <span>
+      <label>Sort
+        <select id="sort" aria-label="Sort recipes">
+          <option value="title">A–Z</option>
+          <option value="time">Quickest first</option>
+        </select>
+      </label>
+      <button class="linkbtn" id="clear" type="button">Clear filters</button>
+    </span>
+  </div>
+  <main class="grid" id="grid"></main>
+</div>
+
+<dialog id="dlg" aria-labelledby="d-title">
+  <div class="d-head">
+    <h2 id="d-title"></h2>
+    <button class="close" id="dclose" type="button" aria-label="Close">✕</button>
+  </div>
+  <div class="d-body" id="dbody"></div>
+</dialog>
+
+<script id="data" type="application/json">[{"title": "Chunky Greek Salad", "meal": ["lunch", "side"], "prep": ["no-cook"], "diet": ["vegetarian", "gluten-free"], "tags": ["summer", "fresh", "quick"], "time": 15, "servings": 4, "ingredients": ["4 ripe tomatoes, cut in wedges", "1 cucumber, thickly sliced", "1/2 red onion, thinly sliced", "1 cup Kalamata olives", "6 oz feta, in a slab", "3 tbsp olive oil", "1 tbsp red wine vinegar", "1 tsp dried oregano"], "steps": ["Combine tomatoes, cucumber, onion, and olives in a wide bowl.", "Whisk oil, vinegar, and half the oregano; pour over the vegetables.", "Lay the feta on top and sprinkle with the remaining oregano."], "notes": "Skip the lettuce. It is better chunky.", "id": "greek-salad"}, {"title": "Fluffy Banana Pancakes", "meal": ["breakfast"], "prep": ["stovetop"], "diet": ["vegetarian"], "tags": ["weekend", "kid-friendly"], "time": 25, "servings": 4, "ingredients": ["1 1/2 cups flour", "2 tsp baking powder", "1/2 tsp salt", "2 ripe bananas, mashed", "1 1/4 cups milk", "1 egg", "2 tbsp melted butter", "Butter or oil for the pan"], "steps": ["Whisk flour, baking powder, and salt in a large bowl.", "In another bowl, mix bananas, milk, egg, and melted butter.", "Pour wet into dry and stir just until combined. Lumps are fine.", "Cook 1/4 cup scoops on a medium-hot greased pan, 2 minutes per side."], "notes": "Let the batter rest 5 minutes for extra fluffy pancakes.", "id": "banana-pancakes"}, {"title": "Lemon Garlic Chicken Thighs", "meal": ["dinner"], "prep": ["oven"], "diet": ["gluten-free", "dairy-free"], "tags": ["chicken", "weeknight", "sheet pan"], "time": 45, "servings": 4, "ingredients": ["8 bone-in chicken thighs", "3 lemons", "6 cloves garlic, minced", "3 tbsp olive oil", "1 tsp dried oregano", "1 tsp salt", "1/2 tsp black pepper", "1 lb baby potatoes, halved"], "steps": ["Preheat the oven to 425F.", "Toss chicken and potatoes with oil, garlic, oregano, salt, pepper, and the juice of 2 lemons.", "Spread on a sheet pan, skin side up, and nestle in slices of the third lemon.", "Roast 35 minutes until the skin is crisp and the chicken hits 175F.", "Rest 5 minutes and spoon the pan juices over the top."], "notes": "Works with boneless thighs too: cut the time to about 25 minutes.", "id": "lemon-garlic-chicken"}, {"title": "Overnight Oats", "meal": ["breakfast"], "prep": ["no-cook"], "diet": ["vegetarian"], "tags": ["make-ahead", "grab-and-go"], "time": 5, "servings": 1, "ingredients": ["1/2 cup rolled oats", "1/2 cup milk of choice", "1/4 cup Greek yogurt", "1 tbsp chia seeds", "1 tsp maple syrup", "Berries, to top"], "steps": ["Stir everything except the berries together in a jar.", "Cover and refrigerate at least 6 hours, or overnight.", "Top with berries and eat cold or warmed."], "notes": "Hands-on time is 5 minutes. Needs 6+ hours in the fridge before eating.", "id": "overnight-oats"}, {"title": "Slow Cooker Beef Chili", "meal": ["dinner"], "prep": ["slow cooker"], "diet": ["dairy-free"], "tags": ["beef", "game day", "freezer-friendly"], "time": 480, "servings": 8, "ingredients": ["2 lb ground beef", "1 onion, diced", "4 cloves garlic, minced", "2 cans (15 oz each) kidney beans, drained", "1 can (28 oz) crushed tomatoes", "1 cup beef broth", "3 tbsp chili powder", "1 tbsp cumin", "1 tsp smoked paprika", "1 tsp salt"], "steps": ["Brown the beef with the onion in a skillet; drain the fat.", "Transfer to the slow cooker with all remaining ingredients.", "Cook on low for 8 hours or on high for 4.", "Adjust salt and serve with your favorite toppings."], "notes": "Hands-on time is about 15 minutes; the rest is slow cooking.", "id": "slow-cooker-chili"}, {"title": "Weeknight Chickpea Curry", "meal": ["dinner", "lunch"], "prep": ["stovetop"], "diet": ["vegan", "gluten-free", "dairy-free"], "tags": ["curry", "one pot", "pantry"], "time": 30, "servings": 4, "ingredients": ["2 tbsp coconut oil", "1 onion, diced", "3 cloves garlic, minced", "1 tbsp fresh ginger, grated", "2 tbsp curry powder", "1 can (14 oz) diced tomatoes", "1 can (14 oz) coconut milk", "2 cans (15 oz each) chickpeas, drained", "4 cups fresh spinach", "Salt, to taste", "Cooked rice, to serve"], "steps": ["Heat oil in a large pot and cook the onion 5 minutes until soft.", "Add garlic, ginger, and curry powder; stir 1 minute until fragrant.", "Add tomatoes, coconut milk, and chickpeas. Simmer 15 minutes.", "Stir in spinach until wilted and season with salt.", "Serve over rice."], "notes": "Tastes better the next day. Freezes well.", "id": "chickpea-curry"}]</script>
+<script>
+(function () {
+  var RECIPES = JSON.parse(document.getElementById("data").textContent);
+  var MEAL_EMOJI = { breakfast: "🍳", lunch: "🥪", dinner: "🍽️", side: "🥗", dessert: "🍰", snack: "🥨", drink: "🍹" };
+  var HUES = [14, 36, 95, 150, 190, 220, 280, 330];
+  var TIME_BUCKETS = [
+    { id: "15", label: "≤ 15 min", max: 15 },
+    { id: "30", label: "≤ 30 min", max: 30 },
+    { id: "60", label: "≤ 1 hr", max: 60 }
+  ];
+  // Facets filtered with chips: OR within a group, AND across groups.
+  var FACETS = [
+    { key: "meal", label: "Meal" },
+    { key: "prep", label: "Prep" },
+    { key: "diet", label: "Diet" },
+    { key: "tags", label: "Tags" }
+  ];
+  var state = { q: "", sort: "title", time: null, sel: { meal: {}, prep: {}, diet: {}, tags: {} } };
+
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === "text") n.textContent = attrs[k];
+      else if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), attrs[k]);
+      else n.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { n.appendChild(c); });
+    return n;
+  }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function fmtTime(m) {
+    if (m == null) return "";
+    if (m < 60) return m + " min";
+    var h = Math.floor(m / 60), r = m % 60;
+    return h + " hr" + (r ? " " + r + " min" : "");
+  }
+  function hueFor(r) { var h = 0; for (var i = 0; i < r.id.length; i++) h = (h * 31 + r.id.charCodeAt(i)) >>> 0; return HUES[h % HUES.length]; }
+  function emojiFor(r) { for (var i = 0; i < r.meal.length; i++) if (MEAL_EMOJI[r.meal[i]]) return MEAL_EMOJI[r.meal[i]]; return "🍴"; }
+
+  function values(key) {
+    var set = {};
+    RECIPES.forEach(function (r) { r[key].forEach(function (v) { set[v] = (set[v] || 0) + 1; }); });
+    return Object.keys(set).sort();
+  }
+
+  function buildFilters() {
+    var box = document.getElementById("filters");
+    box.innerHTML = "";
+    FACETS.forEach(function (f) {
+      var vals = values(f.key);
+      if (!vals.length) return;
+      var g = el("div", { "class": "group", role: "group", "aria-label": f.label }, [el("span", { "class": "group-label", text: f.label })]);
+      vals.forEach(function (v) {
+        g.appendChild(el("button", {
+          "class": "chip", type: "button", "aria-pressed": !!state.sel[f.key][v],
+          onclick: function () { state.sel[f.key][v] = !state.sel[f.key][v]; buildFilters(); render(); }
+        }, [document.createTextNode(cap(v))]));
+      });
+      box.appendChild(g);
+    });
+    var tg = el("div", { "class": "group", role: "group", "aria-label": "Time" }, [el("span", { "class": "group-label", text: "Time" })]);
+    TIME_BUCKETS.forEach(function (b) {
+      tg.appendChild(el("button", {
+        "class": "chip", type: "button", "aria-pressed": state.time === b.id,
+        onclick: function () { state.time = state.time === b.id ? null : b.id; buildFilters(); render(); }
+      }, [document.createTextNode(b.label)]));
+    });
+    box.appendChild(tg);
+  }
+
+  function matches(r) {
+    for (var i = 0; i < FACETS.length; i++) {
+      var key = FACETS[i].key;
+      var chosen = Object.keys(state.sel[key]).filter(function (k) { return state.sel[key][k]; });
+      if (chosen.length && !chosen.some(function (c) { return r[key].indexOf(c) !== -1; })) return false;
+    }
+    if (state.time) {
+      var max = TIME_BUCKETS.filter(function (b) { return b.id === state.time; })[0].max;
+      if (r.time == null || r.time > max) return false;
+    }
+    if (state.q) {
+      var hay = (r.title + " " + r.tags.join(" ") + " " + r.ingredients.join(" ")).toLowerCase();
+      var words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+      if (!words.every(function (w) { return hay.indexOf(w) !== -1; })) return false;
+    }
+    return true;
+  }
+
+  function render() {
+    var list = RECIPES.filter(matches);
+    list.sort(function (a, b) {
+      if (state.sort === "time") return (a.time == null ? 1e9 : a.time) - (b.time == null ? 1e9 : b.time) || a.title.localeCompare(b.title);
+      return a.title.localeCompare(b.title);
+    });
+    document.getElementById("count").textContent = list.length + " of " + RECIPES.length + " recipes";
+    var grid = document.getElementById("grid");
+    grid.innerHTML = "";
+    if (!list.length) { grid.appendChild(el("p", { "class": "empty", text: "No recipes match. Try clearing a filter." })); return; }
+    list.forEach(function (r) {
+      var hue = hueFor(r);
+      var top = el("div", { "class": "card-top", "aria-hidden": "true", text: emojiFor(r) });
+      top.style.background = "hsl(" + hue + " 55% 88%)";
+      if (window.matchMedia("(prefers-color-scheme: dark)").matches) top.style.background = "hsl(" + hue + " 25% 26%)";
+      var meta = el("div", { "class": "meta" });
+      if (r.time != null) meta.appendChild(el("span", { text: "⏱ " + fmtTime(r.time) }));
+      if (r.servings) meta.appendChild(el("span", { text: "🍴 Serves " + r.servings }));
+      var tags = el("div", { "class": "tags" });
+      r.prep.concat(r.meal).forEach(function (t) { tags.appendChild(el("span", { "class": "tag", text: cap(t) })); });
+      var card = el("button", { "class": "card", type: "button", onclick: function () { openRecipe(r.id, true); } }, [
+        top, el("div", { "class": "card-body" }, [el("h2", { text: r.title }), meta, tags])
+      ]);
+      grid.appendChild(card);
+    });
+  }
+
+  var dlg = document.getElementById("dlg");
+  function openRecipe(id, push) {
+    var r = RECIPES.filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    document.getElementById("d-title").textContent = r.title;
+    var body = document.getElementById("dbody");
+    body.innerHTML = "";
+    var meta = [];
+    if (r.time != null) meta.push("⏱ " + fmtTime(r.time));
+    if (r.servings) meta.push("Serves " + r.servings);
+    if (r.prep.length) meta.push(r.prep.map(cap).join(", "));
+    if (r.diet.length) meta.push(r.diet.map(cap).join(", "));
+    body.appendChild(el("div", { "class": "meta", text: meta.join("  ·  ") }));
+    if (r.ingredients.length) {
+      var ul = el("ul", { "class": "ing" });
+      r.ingredients.forEach(function (i) {
+        ul.appendChild(el("li", {}, [el("label", {}, [el("input", { type: "checkbox" }), el("span", { text: i })])]));
+      });
+      body.appendChild(el("section", {}, [el("h3", { text: "Ingredients" }), ul]));
+    }
+    if (r.steps.length) {
+      var ol = el("ol", { "class": "steps" });
+      r.steps.forEach(function (s) { ol.appendChild(el("li", { text: s })); });
+      body.appendChild(el("section", {}, [el("h3", { text: "Steps" }), ol]));
+    }
+    if (r.notes) body.appendChild(el("section", {}, [el("h3", { text: "Notes" }), el("div", { "class": "notes", text: r.notes })]));
+    if (!dlg.open) dlg.showModal();
+    if (push) history.replaceState(null, "", "#" + id);
+  }
+  function closeRecipe() { if (dlg.open) dlg.close(); }
+  dlg.addEventListener("close", function () { history.replaceState(null, "", location.pathname + location.search); });
+  dlg.addEventListener("click", function (e) { if (e.target === dlg) closeRecipe(); });
+  document.getElementById("dclose").addEventListener("click", closeRecipe);
+
+  document.getElementById("q").addEventListener("input", function (e) { state.q = e.target.value.trim(); render(); });
+  document.getElementById("sort").addEventListener("change", function (e) { state.sort = e.target.value; render(); });
+  document.getElementById("clear").addEventListener("click", function () {
+    state.q = ""; state.time = null;
+    FACETS.forEach(function (f) { state.sel[f.key] = {}; });
+    document.getElementById("q").value = "";
+    buildFilters(); render();
+  });
+
+  buildFilters();
+  render();
+  if (location.hash.length > 1) openRecipe(decodeURIComponent(location.hash.slice(1)), false);
+})();
+</script>
+</body>
+</html>
