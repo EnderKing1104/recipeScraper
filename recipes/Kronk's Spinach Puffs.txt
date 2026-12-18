@@ -1,0 +1,35 @@
+title: Kronk's Spinach Puffs
+Meal: Party Favor, Lunch
+Tool: Oven, Stovetop, Sheetpan
+type: 
+time: 35
+servings: 12
+Diet: Nut-free, Vegetarian
+Meat: 
+Cuisine: 
+source: Magically Allergy Friendly
+author: Vee Zarate
+web address: https://magicallyallergyfriendly.com/kronks-spinach-puffs/
+
+ingredients:
+- 1 package Sweet Loren’s puff pastry dough (thawed)
+- 1 tablespoon olive oil
+- 1/2 small onion (finely chopped)
+- 2 cloves garlic (minced)
+- 2 cups fresh spinach (chopped)
+- 1/2 teaspoon salt
+- 1/4 teaspoon black pepper
+- 1/4 teaspoon ground nutmeg
+- 1/2 cup ricotta cheese
+- 1/4 cup crumbled feta cheese
+- 1 egg (beaten (for egg wash))
+
+instructions:
+1. Heat the olive oil in a skillet over medium heat. Add the chopped onion and cook until soft. Stir in the minced garlic and cook for 30 seconds. Add 2 cups chopped spinach, salt, pepper, and nutmeg. Cook until the spinach wilts and any moisture evaporates, about 2 minutes.
+2. Remove from heat and let cool slightly. Stir in ricotta and feta cheese.
+3. Preheat the oven to 375°F (190°C). Line a baking sheet with parchment paper. Roll out the puff pastry dough on the lined baking sheet and cut it into 12 equal rectangles.
+4. Place a spoonful of the spinach-ricotta-feta filling in the center of each square. Fold two opposite corners over each other, forming a diamond shape. Press gently to seal the edges.
+5. Brush each puff lightly with the beaten egg to give it a golden shine. Bake for 18-22 minutes on the top rack of the oven, or until the puffs are golden brown and crisp. Let cool slightly before serving. Best enjoyed warm!
+
+notes:
+1 serving = 1 spinach puff

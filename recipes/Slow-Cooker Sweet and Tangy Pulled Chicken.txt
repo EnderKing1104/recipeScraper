@@ -1,0 +1,33 @@
+title: Slow-Cooker Sweet and Tangy Pulled Chicken
+Meal: Dinner
+Tool: Slow Cooker
+type: Make-Ahead, One Pot
+time: 180
+servings: 4
+Diet: Dairy-free, Nut-free
+Meat: Chicken
+Cuisine: 
+source: America's Test Kitchen
+author: Sebastian Nava
+web address: https://www.americastestkitchen.com/recipes/10755-slow-cooker-sweet-and-tangy-pulled-chicken
+
+ingredients:
+- 1 onion, chopped fine
+- 1/4 cup tomato paste
+- 1 tablespoon chili powder
+- 1 tablespoon vegetable oil
+- 1 teaspoon paprika
+- Salt and pepper
+- 1/8 teaspoon cayenne pepper
+- 1/4 cup ketchup
+- 2 tablespoons molasses
+- 2 (12-ounce) split bone-in chicken breasts, skin removed, trimmed
+- 2 tablespoons cider vinegar
+- 2 teaspoons Dijon mustard
+- 4 hamburger buns
+
+instructions:
+1. 1. Lightly coat slow cooker with vegetable oil spray. Microwave onion, tomato paste, chili powder, oil, paprika, ½ teaspoon salt, ¼ teaspoon pepper, and cayenne in bowl, stirring occasionally, until onion is softened, about 5 minutes; transfer to prepared slow cooker. Stir in ketchup and molasses. Add chicken to slow cooker and coat evenly with sauce mixture. Cover and cook until chicken registers 160 degrees, 2 to 3 hours on low.
+2. Transfer chicken to cutting board, let cool slightly, then shred into bite-size pieces using 2 forks; discard bones. Stir vinegar and mustard into sauce. Adjust consistency with hot water as needed. Stir in chicken and season with salt and pepper to taste. Serve on hamburger buns.
+
+notes:

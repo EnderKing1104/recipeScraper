@@ -1,0 +1,25 @@
+title: English Muffin Pizza with Tomato & Olives
+Meal: Lunch
+Tool: Oven
+type: 
+time: 10
+servings: 1
+Diet: Nut-free, Vegetarian
+Meat: 
+Cuisine: 
+source: EatingWell
+author: Sara Haas, RDN, LDN
+web address: https://www.eatingwell.com/recipe/7906156/english-muffin-pizza-with-tomato-olives/
+
+ingredients:
+- 1 whole-wheat English muffin, split and toasted
+- 1 medium tomato, sliced
+- 1 tablespoon sliced green olives
+- 2 tablespoons shredded mozzarella cheese
+- 0.125 teaspoon dried oregano
+
+instructions:
+1. Preheat broiler to high.
+2. Top each English muffin half with half of the tomato slices, olives, cheese and oregano. Broil until the cheese is melted, about 2 minutes.
+
+notes:

@@ -1,0 +1,40 @@
+title: Swedish Sticky Chocolate Cake (Kladdkaka) Recipe by Tasty
+Meal: Dessert
+Tool: Oven
+type: 
+time: 45
+servings: 6
+Diet: Nut-free, Vegetarian
+Meat: 
+Cuisine: 
+source: tasty.co
+author: Alix Traeger
+web address: https://tasty.co/recipe/swedish-sticky-chocolate-cake-kladdkaka
+
+ingredients:
+- 1 ⅓ cups sugar
+- 2 eggs
+- ½ cup flour
+- ¼ cup cocoa powder
+- 1 pinch salt
+- ½ cup butter, melted
+- 1 tablespoon vanilla extract
+- 1 tablespoon butter
+- 1 tablespoon cocoa powder
+- powdered sugar
+- 1 cup berry, optional
+
+instructions:
+1. Preheat the oven to 350°F (180°C).
+2. In a medium bowl, whisk the sugar and eggs until the mixture is pale yellow in color.
+3. Sift in the flour, cocoa powder, and salt.
+4. Fold until incorporated.
+5. Mix in the butter and vanilla.
+6. Grease a pan with butter and sprinkle cocoa powder to coat.
+7. Pour in batter and smooth out. Batter will be very thick.
+8. Bake for 20 minutes or until the top has hardened. The center should still be soft.
+9. Sprinkle with powdered sugar.
+10. Add berries (optional).
+11. Enjoy!
+
+notes:

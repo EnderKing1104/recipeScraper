@@ -1,0 +1,27 @@
+title: Spinach and Feta Turkey Burgers
+Meal: Dinner
+Tool: Grill
+type: Weeknight
+time: 35
+servings: 8
+Diet: Nut-free
+Meat: Turkey
+Cuisine: Mediterranean
+source: Allrecipes
+author: FoodieGeek
+web address: https://www.allrecipes.com/recipe/158968/spinach-and-feta-turkey-burgers/
+
+ingredients:
+- cooking spray
+- 2 pounds ground turkey
+- 1 (10 ounce) box frozen chopped spinach, thawed and squeezed dry
+- 4 ounces feta cheese
+- 2 large eggs, beaten
+- 2 cloves garlic, minced
+
+instructions:
+1. Preheat an outdoor grill for medium-high heat and lightly oil the grate.
+2. Mix together turkey, spinach, feta, eggs, and garlic in a large bowl until well combined; form into 8 patties.
+3. Cook patties on the preheated grill on both sides until no longer pink in the center, 15 to 20 minutes. An instant-read thermometer inserted into the center of patties should read at least 165 degrees F (74 degrees C).
+
+notes:
