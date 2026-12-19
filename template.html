@@ -101,7 +101,7 @@
   .more[open] > summary::after { content: "\25B4"; }
   .more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .more .filters { margin: 12px 0 0; }
-  .d-actions { display: flex; gap: 8px; align-items: center; position: relative; top: 30px; }
+  .d-actions { display: flex; gap: 8px; align-items: center; position: relative; top: 33px; }
   .printbtn {
     border: 1px solid var(--line); background: var(--chip); color: var(--ink); height: 36px;
     padding: 0 14px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer;
@@ -337,6 +337,7 @@
     return true;
   }
 
+  var EAGER_CARDS = 12; // pictures on the first rows load right away; the rest wait until scrolled near
   function render() {
     var list = RECIPES.filter(matches);
     list.sort(function (a, b) {
@@ -347,13 +348,16 @@
     var grid = document.getElementById("grid");
     grid.innerHTML = "";
     if (!list.length) { grid.appendChild(el("p", { "class": "empty", text: "No recipes match. Try clearing a filter." })); return; }
-    list.forEach(function (r) {
+    list.forEach(function (r, index) {
       var hue = hueFor(r);
       var top = el("div", { "class": "card-top", "aria-hidden": "true" });
       if (r.image) {
         // The recipe's picture; if it can't load, fall back to the meal icon.
-        var img = el("img", { src: r.image, alt: "", loading: "lazy", referrerpolicy: "no-referrer" });
-        img.addEventListener("error", function () { img.remove(); top.textContent = emojiFor(r); });
+        var img = el("img", { src: r.big || r.image, alt: "", loading: index < EAGER_CARDS ? "eager" : "lazy", referrerpolicy: "no-referrer" });
+        img.addEventListener("error", function () {
+          if (r.big && img.getAttribute("src") !== r.image) { img.src = r.image; return; } // big file missing: use the small copy
+          img.remove(); top.textContent = emojiFor(r);
+        });
         top.appendChild(img);
       } else {
         top.textContent = emojiFor(r);
@@ -385,8 +389,11 @@
     if (r.prep.length) meta.push(r.prep.map(cap).join(", "));
     if (r.diet.length) meta.push(r.diet.map(cap).join(", "));
     if (r.image) {
-      var pic = el("img", { "class": "d-image", src: r.image, alt: "", referrerpolicy: "no-referrer" });
-      pic.addEventListener("error", function () { pic.remove(); });
+      var pic = el("img", { "class": "d-image", src: r.big || r.image, alt: "", referrerpolicy: "no-referrer" });
+      pic.addEventListener("error", function () {
+        if (r.big && pic.getAttribute("src") !== r.image) { pic.src = r.image; return; }
+        pic.remove();
+      });
       body.appendChild(pic);
     }
     body.appendChild(el("div", { "class": "meta", text: meta.join("  ·  ") }));

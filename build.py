@@ -3,9 +3,10 @@
 build.py - compile the .txt recipes made by recipe_app.py into one self-contained
 index.html, using template.html.
 
-Keep this file next to template.html and the "recipes" folder, then run:
-    python3 build.py                       # reads ./recipes, writes ./index.html
+Keep this file next to template.html and the "txt_Recipes" folder, then run:
+    python3 build.py                       # reads ./txt_Recipes, writes ./index.html
     python3 build.py my_recipes out.html   # custom folder / output
+    python3 build.py txt_Recipes index_big.html template_big.html   # use another template
 
 Recipe file format (what recipe_app.py writes):
 
@@ -21,7 +22,7 @@ Recipe file format (what recipe_app.py writes):
     source: Example Kitchen        (source, author and web address show under the notes;
     author: Jane Doe                the web address becomes a link)
     web address: https://example.com/lemon-chicken
-    image: images/lemon-garlic-chicken.jpg   (added by add_images.py; a web link also works)
+    image: tiny_Images/lemon-garlic-chicken.jpg   (added by recipe_app.py; a web link also works)
 
     ingredients:
     - 4 chicken thighs
@@ -33,6 +34,7 @@ Recipe file format (what recipe_app.py writes):
     Anything else you want to remember.
 """
 import ast
+import glob
 import json
 import re
 import sys
@@ -181,16 +183,21 @@ def parse_recipe(path):
     return recipe, warnings
 
 
+def glob_escape(text):
+    return glob.escape(text)
+
+
 def main():
-    src = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "recipes"
+    src = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "txt_Recipes"
     out = Path(sys.argv[2]) if len(sys.argv) > 2 else HERE / "index.html"
 
     if not src.is_dir():
         sys.exit(f"Recipe folder not found: {src}")
     # template.html next to this script wins; the folder you ran it from is the fallback.
-    found = [p for p in dict.fromkeys([HERE / "template.html", Path.cwd() / "template.html"]) if p.is_file()]
+    tname = Path(sys.argv[3]).name if len(sys.argv) > 3 else "template.html"
+    found = [p for p in dict.fromkeys([Path(sys.argv[3]) if len(sys.argv) > 3 and Path(sys.argv[3]).is_file() else HERE / tname, Path.cwd() / tname]) if p.is_file()]
     if not found:
-        sys.exit(f"Missing template: put template.html in {HERE}")
+        sys.exit(f"Missing template: put {tname} in {HERE}")
     template_path = found[0]
     template = template_path.read_text(encoding="utf-8")
     print(f"Template: {template_path}")
@@ -211,6 +218,14 @@ def main():
         seen.add(recipe["id"])
         recipes.append(recipe)
 
+    # Full-size originals (big_Images/<same name>.<any extension>) are used when they exist.
+    for r in recipes:
+        r["big"] = ""
+        stem = Path(r["image"]).stem if r["image"].startswith("tiny_Images/") else ""
+        match = sorted((out.resolve().parent / "big_Images").glob(glob_escape(stem) + ".*")) if stem else []
+        if match:
+            r["big"] = "big_Images/" + match[0].name
+
     tags = load_tag_lists()
     for field, names in tags.items():
         known = {n.lower(): n for n in names}  # spelling from your lists; tags only recipes use come last
@@ -228,8 +243,10 @@ def main():
     for name in local:
         if not (out.resolve().parent / name).is_file():
             print(f"  warning: picture file not found next to the page: {name}")
+    if any(r["big"] for r in recipes):
+        print("Full-size pictures are in use: upload big_Images next to index.html as well.")
     if local:
-        print(f"Pictures: {len(local)} recipes use files from the images folder. When you publish, upload that folder\n"
+        print(f"Pictures: {len(local)} recipes use pictures from the tiny_Images folder. When you publish, upload that folder\n"
               f"next to {out.name}, or the pictures will not appear (this is the usual reason they are missing on a phone).")
     print(f"Built {out.resolve()} with {len(recipes)} recipes.\nOpen that file (not an older recipes.html or My Recipes.html).")
 

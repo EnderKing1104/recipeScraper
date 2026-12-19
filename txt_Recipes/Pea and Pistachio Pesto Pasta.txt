@@ -1,0 +1,33 @@
+title: Pea and Pistachio Pesto Pasta
+Meal: Dinner, Lunch
+Tool: Stovetop
+type: Weeknight
+time: 30
+servings: 6
+Diet: Vegetarian, Vegan
+Meat: 
+Cuisine: 
+source: America's Test Kitchen
+author: 
+web address: https://www.americastestkitchen.com/recipes/17474-pea-and-pistachio-pesto-pasta
+image: tiny_Images/pea-and-pistachio-pesto-pasta.jpg
+
+ingredients:
+- 1 cup frozen peas, thawed
+- ⅔ cup shelled pistachios
+- ½ cup extra-virgin olive oil
+- 1 ounce grated Parmesan cheese (½ cup), plus extra for serving
+- ¼ cup fresh mint leaves
+- 2 teaspoons grated lemon zest
+- 1 garlic clove, chopped
+- 1½ teaspoons table salt, plus salt for cooking pasta
+- ¼ teaspoon pepper
+- 1 pound penne
+- 1 pound Swiss chard, stemmed and chopped
+
+instructions:
+1. Bring 4 quarts water to boil in large pot. While water comes to boil, process 1 cup thawed frozen peas, ⅔ cup shelled pistachios, ½ cup extra-virgin olive oil, ½ cup grated Parmesan cheese, ¼ cup fresh mint leaves, 2 teaspoons grated lemon zest, 1 chopped garlic clove, 1½ teaspoons table salt, and ¼ teaspoon pepper until smooth, about 1 minute, scraping down sides of processor bowl as needed.
+2. Add pasta and 1 tablespoon salt to boiling water and cook, stirring often. One minute before pasta is finished cooking, add 1 pound Swiss chard, stemmed and chopped, to pot, stirring to submerge. Reserve ¾ cup cooking water, then drain pasta and chard and return them to pot.
+3. Add pesto and ¼ cup reserved cooking water to pasta-chard mixture in pot and toss to combine. Adjust consistency with remaining reserved cooking water as needed and season with salt to taste. Serve with extra Parmesan.
+
+notes:

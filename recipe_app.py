@@ -10,8 +10,11 @@ Then run:
 Every saved page in this folder opens in turn (use -i FOLDER to read another).
 It stops by itself when there is nothing new to add, or after you save the last recipe
 (use --keep-open to keep it running).
-.txt files go in a "recipes" folder next to this script (change with -o FOLDER);
-pictures go in an "images" folder next to it.
+Folders next to this script:
+    html_Recipes  saved pages to read (change with -i FOLDER)
+    txt_Recipes   the .txt recipes it writes (change with -o FOLDER)
+    tiny_Images   small pictures the web page uses
+    big_Images    full-size originals, kept but not used by the page
 """
 
 import argparse
@@ -38,6 +41,8 @@ except ImportError:
     sys.exit("recipe-scrapers is not installed. See the setup steps at the top of this script.")
 
 HERE = Path(__file__).resolve().parent
+TINY = HERE / "tiny_Images"
+BIG = HERE / "big_Images"
 # The tags offered as buttons, in this order. Edit these lists to add or rename tags.
 TAGS = {
     "Meal": ["Breakfast", "Lunch", "Dinner", "Dessert", "Party Favor", "Side"],
@@ -361,13 +366,18 @@ def import_page(name, data, folder):
     if already_converted(folder, title, url):
         # Reopen the saved version so earlier tags and hand edits are kept.
         saved = {**parse_txt(existing.read_text(encoding="utf-8")), "file": existing.name}
-        if not saved["image"]:  # tagged before pictures existed: add the picture now
+        have = saved["image"]
+        if not (have and not have.startswith(("http://", "https://")) and (HERE / have).is_file()):
+            # No picture yet, only a web link, or the file is missing: try to save it now.
             scraper = scrape_html(html, org_url=url or UNKNOWN_URL, supported_only=False)
-            link = safe(scraper.image)
+            link = have if have.startswith(("http://", "https://")) else safe(scraper.image)
             if link:
                 saved["image"] = urljoin(url or "", link)
                 localize_image(saved, data if suffix == ".webarchive" else None)
-                write_image_line(existing, saved["image"])
+                if saved["image"] != have:
+                    write_image_line(existing, saved["image"])
+            else:
+                print(f"  no picture found on the page for: {title}")
         return saved
 
     scraper = scrape_html(html, org_url=url or UNKNOWN_URL, supported_only=False)
@@ -384,7 +394,7 @@ def import_page(name, data, folder):
     return recipe
 
 
-# ---- pictures: saved into an "images" folder next to this script ----------------
+# ---- pictures: originals go to big_Images, small copies to tiny_Images --------------
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
 AGENT = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
          "(KHTML, like Gecko) Version/17.0 Safari/605.1.15")
@@ -448,7 +458,7 @@ def download(url, referer):
 
 
 def localize_image(recipe, raw=None):
-    """Save the recipe's picture into the images folder; on failure keep its web link.
+    """Save the recipe picture: original into big_Images, 900 px copy into tiny_Images; on failure keep its web link.
     raw is the saved page's bytes when it is a .webarchive (it may hold the picture)."""
     link = recipe.get("image", "").strip()
     if not link.startswith(("http://", "https://")):
@@ -458,13 +468,63 @@ def localize_image(recipe, raw=None):
         ext = image_kind(data)
         if not ext:
             raise ValueError("not a picture")
-        data, ext = shrink(data, ext)
         name = re.sub(r"[^a-z0-9]+", "-", recipe.get("title", "").lower()).strip("-") or "recipe"
-        (HERE / "images").mkdir(exist_ok=True)
-        (HERE / "images" / f"{name}{ext}").write_bytes(data)
-        recipe["image"] = f"images/{name}{ext}"
-    except Exception:
-        pass  # the recipe still saves, with the picture's web link
+        BIG.mkdir(exist_ok=True)
+        TINY.mkdir(exist_ok=True)
+        (BIG / f"{name}{ext}").write_bytes(data)  # the original, kept for later
+        small, small_ext = shrink(data, ext)
+        (TINY / f"{name}{small_ext}").write_bytes(small)
+        recipe["image"] = f"tiny_Images/{name}{small_ext}"
+    except Exception as error:  # the recipe still saves, with the picture's web link
+        print(f"  could not save the picture for {recipe.get('title', '?')}: {error}")
+
+
+def move_old_images(folder):
+    """One-time tidy-up of the earlier single "images" folder: each original goes to
+    big_Images, a 900 px copy goes to tiny_Images, and the recipes are pointed at it."""
+    old = HERE / "images"
+    if not old.is_dir():
+        return
+    try:
+        from PIL import Image
+    except ImportError:
+        Image = None
+    renamed = {}
+    for path in sorted(old.iterdir()):
+        if not path.is_file() or path.name.startswith("."):
+            continue
+        data, ext = path.read_bytes(), path.suffix.lower()
+        small, small_ext = data, ext
+        if ext != ".gif" and Image:
+            try:
+                with Image.open(io.BytesIO(data)) as picture:
+                    biggest = max(picture.size)
+            except Exception:
+                biggest = 0
+            if ext not in (".jpg", ".jpeg") or biggest > 900:
+                small, small_ext = shrink(data, ext)
+        big_target, tiny_target = BIG / path.name, TINY / f"{path.stem}{small_ext}"
+        if big_target.exists() or tiny_target.exists():
+            continue
+        BIG.mkdir(exist_ok=True)
+        TINY.mkdir(exist_ok=True)
+        tiny_target.write_bytes(small)
+        path.replace(big_target)
+        renamed[path.name] = tiny_target.name
+        print(f"  {path.name}: original -> big_Images, {len(small) // 1024} KB copy -> tiny_Images")
+    if renamed and folder.is_dir():
+        prefix = "image: images/"
+        for txt in folder.glob("*.txt"):
+            lines = txt.read_text(encoding="utf-8-sig").splitlines()
+            fixed = [f"image: tiny_Images/{renamed[l.strip()[len(prefix):]]}"
+                     if l.strip().startswith(prefix) and l.strip()[len(prefix):] in renamed else l
+                     for l in lines]
+            if fixed != lines:
+                txt.write_text("\n".join(fixed) + "\n", encoding="utf-8")
+    try:
+        old.rmdir()  # only succeeds when it is empty
+    except OSError:
+        pass
 
 
 def write_image_line(path, value):
@@ -619,8 +679,8 @@ addEventListener("beforeunload",e=>{if(recipes.some(r=>!r.saved)) e.preventDefau
 
 
 class Handler(BaseHTTPRequestHandler):
-    folder = HERE / "recipes"
-    source = HERE
+    folder = HERE / "txt_Recipes"
+    source = HERE / "html_Recipes"
     keep_open = False
 
     def stop_soon(self, message):
@@ -688,7 +748,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description="Tag recipes in your browser.")
     parser.add_argument("-o", "--output", type=Path, help="folder for the .txt files")
-    parser.add_argument("-i", "--input", type=Path, help="folder of saved pages (default: next to this script)")
+    parser.add_argument("-i", "--input", type=Path, help="folder of saved pages (default: html_Recipes)")
     parser.add_argument("--keep-open", action="store_true", help="do not stop when there is nothing left to do")
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--port", type=int, default=0)
@@ -698,6 +758,21 @@ def main():
         Handler.source = args.input.expanduser().resolve()
     if args.output:
         Handler.folder = args.output.expanduser().resolve()
+    if not args.output and not (HERE / "txt_Recipes").exists() and (HERE / "recipes").is_dir():
+        (HERE / "recipes").rename(HERE / "txt_Recipes")
+        print("Renamed the recipes folder to txt_Recipes.")
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        print("Pillow is not installed for this Python, so the tiny pictures will not be shrunk.\n"
+              "Install it with:  ~/recipe-env/bin/pip install pillow")
+    move_old_images(Handler.folder)
+    if not Handler.source.is_dir():
+        Handler.source.mkdir(parents=True)
+        print(f"Made the {Handler.source.name} folder. Put your saved recipe pages in it.")
+    loose = waiting_pages(HERE) if Handler.source != HERE else []
+    if loose:
+        print(f"Note: {len(loose)} saved page(s) next to this script are ignored. Move them into {Handler.source.name}.")
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     address = f"http://127.0.0.1:{server.server_port}/"
     print(f"Recipe tagger is running at {address}\nReading pages from {Handler.source}\nSaving to {Handler.folder}\nPress Control-C to stop.")
