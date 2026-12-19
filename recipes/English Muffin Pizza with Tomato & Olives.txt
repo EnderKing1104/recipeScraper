@@ -10,6 +10,7 @@ Cuisine:
 source: EatingWell
 author: Sara Haas, RDN, LDN
 web address: https://www.eatingwell.com/recipe/7906156/english-muffin-pizza-with-tomato-olives/
+image: images/english-muffin-pizza-with-tomato-olives.jpg
 
 ingredients:
 - 1 whole-wheat English muffin, split and toasted

@@ -10,6 +10,7 @@ Cuisine: Mediterranean
 source: Allrecipes
 author: FoodieGeek
 web address: https://www.allrecipes.com/recipe/158968/spinach-and-feta-turkey-burgers/
+image: images/spinach-and-feta-turkey-burgers.jpg
 
 ingredients:
 - cooking spray

@@ -10,6 +10,7 @@ Cuisine:
 source: NYT Cooking
 author: Yasmin Fahr
 web address: https://cooking.nytimes.com/recipes/1025055-spiced-chicken-with-sweet-potatoes
+image: images/spiced-chicken-with-sweet-potatoes.webp
 
 ingredients:
 - 1 ¼ to 1 ½ pounds sweet potatoes (2 small/medium), unpeeled and cut into 1- to 2-inch chunks

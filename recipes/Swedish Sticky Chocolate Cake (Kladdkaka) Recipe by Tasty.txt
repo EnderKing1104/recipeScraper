@@ -10,6 +10,7 @@ Cuisine:
 source: tasty.co
 author: Alix Traeger
 web address: https://tasty.co/recipe/swedish-sticky-chocolate-cake-kladdkaka
+image: images/swedish-sticky-chocolate-cake-kladdkaka-recipe-by-tasty.jpg
 
 ingredients:
 - 1 ⅓ cups sugar

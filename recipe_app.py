@@ -1,29 +1,217 @@
 #!/usr/bin/env python3
-"""Tag recipes in your browser: import saved pages, toggle tags, save .txt.
+"""Tag recipes in your browser: import saved pages, toggle tags, save .txt and pictures.
 
-Keep this file in the same folder as scrap.py, then run:
+One-time setup (macOS, Python 3.11 or newer):
+    python3 -m venv ~/recipe-env
+    ~/recipe-env/bin/pip install recipe-scrapers
+
+Then run:
     ~/recipe-env/bin/python recipe_app.py
 Every saved page in this folder opens in turn (use -i FOLDER to read another).
-.txt files go in a "recipes" folder next to this script (change with -o FOLDER).
+It stops by itself when there is nothing new to add, or after you save the last recipe
+(use --keep-open to keep it running).
+.txt files go in a "recipes" folder next to this script (change with -o FOLDER);
+pictures go in an "images" folder next to it.
 """
 
 import argparse
+import io
 import json
+import plistlib
 import re
 import secrets
+import ssl
+import subprocess
+import sys
 import tempfile
+import threading
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urljoin, urlparse
 
-import scrap  # the converter; also checks that recipe-scrapers is installed
+try:
+    from bs4 import BeautifulSoup, UnicodeDammit
+    from recipe_scrapers import scrape_html
+except ImportError:
+    sys.exit("recipe-scrapers is not installed. See the setup steps at the top of this script.")
 
 HERE = Path(__file__).resolve().parent
-TAGS = scrap.TAGS  # edit the lists in scrap.py
+# The tags offered as buttons, in this order. Edit these lists to add or rename tags.
+TAGS = {
+    "Meal": ["Breakfast", "Lunch", "Dinner", "Dessert", "Party Favor", "Side"],
+    "Tool": ["Slow Cooker", "Oven", "Stovetop", "Sheetpan", "Grill"],
+    "type": ["Weeknight", "Datenight", "One Pot", "Make-ahead", "Freezer-friendly"],
+    "Diet": ["Dairy-free", "Gluten-free", "Nut-free", "Vegan", "Vegetarian"],
+    "Meat": ["Beef", "Pork", "Lamb", "Chicken", "Turkey", "Sausage", "Seafood", "Tofu", "Eggs"],
+    "Cuisine": ["Indian", "Mediterranean", "Asian", "Italian", "Latin", "Holiday"],
+}
 TOKEN = secrets.token_urlsafe(16)  # stops other web pages from talking to this app
-FIELDS = ["title", "time", "servings", "source", "author", "web address"]
+FIELDS = ["title", "time", "servings", "source", "author", "web address", "image"]
 SECTIONS = ["ingredients", "instructions", "notes"]
+
+# ---- reading a saved recipe page --------------------------------------------------
+PAGE_TYPES = {".html", ".htm", ".webarchive"}
+UNKNOWN_URL = "https://unknown.invalid/"  # placeholder; never written to the output
+
+
+def read_page(path):
+    """Return (html, url_stored_in_the_file_or_None)."""
+    if path.suffix.lower() == ".webarchive":  # Safari's default "Save As" format
+        with path.open("rb") as handle:
+            main = plistlib.load(handle)["WebMainResource"]
+        data, url = main["WebResourceData"], main.get("WebResourceURL")
+    else:
+        data, url = path.read_bytes(), None
+    try:
+        return data.decode("utf-8-sig"), url
+    except UnicodeDecodeError:
+        return UnicodeDammit(data, is_html=True).unicode_markup, url
+
+
+def download_url(path):
+    """The address macOS records on a downloaded file ("Where from" in Get Info)."""
+    if sys.platform != "darwin":
+        return None
+    result = subprocess.run(
+        ["xattr", "-px", "com.apple.metadata:kMDItemWhereFroms", str(path)],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        return None
+    try:
+        values = plistlib.loads(bytes.fromhex("".join(result.stdout.split())))
+        return values[0]
+    except (ValueError, IndexError, plistlib.InvalidFileException):
+        return None
+
+
+def find_url(path, html, soup, stored_url):
+    """Work out the page's web address, most reliable source first."""
+    saved_from = re.search(r"<!--\s*saved from url=\(\d+\)(\S+?)\s*-->", html[:2000])
+    canonical = soup.find("link", rel="canonical", href=True)
+    og_url = soup.find("meta", property="og:url", content=True)
+    candidates = [
+        canonical["href"] if canonical else None,
+        og_url["content"] if og_url else None,
+        stored_url,
+        saved_from.group(1) if saved_from else None,
+        download_url(path),
+    ]
+    return next((u for u in candidates if u and u.startswith(("http://", "https://"))), None)
+
+
+def safe(method):
+    """Call a scraper method; a field the page doesn't have becomes None."""
+    try:
+        return method()
+    except Exception:  # scrapers raise many different errors for missing data
+        return None
+
+
+def clean(text):
+    return " ".join(str(text).split())
+
+
+def find_notes(scraper, soup):
+    """Use the library's notes, else look for a "Notes" or "Tips" heading."""
+    notes = safe(scraper.notes)
+    if notes:
+        return [clean(n) for n in notes]
+
+    wanted = re.compile(r"^\s*((recipe|cook'?s|chef'?s)\s+)?(notes?|tips)\s*:?\s*$", re.I)
+    for heading in soup.find_all(["h2", "h3", "h4", "h5"]):
+        if not wanted.match(heading.get_text(" ")):
+            continue
+        found = []
+        for sibling in heading.find_next_siblings():
+            if re.fullmatch(r"h[1-6]", sibling.name):
+                break
+            items = sibling.find_all(["li", "p"]) or [sibling]
+            found += [clean(i.get_text(" ")) for i in items if i.name not in ("script", "style")]
+        if any(found):
+            return [n for n in found if n]
+    return []
+
+
+def total_minutes(scraper):
+    total = safe(scraper.total_time) or 0
+    parts = (safe(scraper.prep_time) or 0) + (safe(scraper.cook_time) or 0)
+    # Total time normally includes resting etc.; never report less than prep + cook.
+    return max(total, parts) or None
+
+
+def format_recipe(path, url_override=None):
+    html, stored_url = read_page(path)
+    soup = BeautifulSoup(html, "html.parser")
+    url = url_override or find_url(path, html, soup, stored_url)
+    scraper = scrape_html(html, org_url=url or UNKNOWN_URL, supported_only=False)
+
+    title = clean(safe(scraper.title) or "")
+    ingredients = [clean(i) for i in safe(scraper.ingredients) or [] if clean(i)]
+    steps = [clean(s) for s in safe(scraper.instructions_list) or [] if clean(s)]
+    if not ingredients and not steps:
+        raise ValueError("no recipe found on this page")
+
+    notes = find_notes(scraper, soup)
+    minutes = total_minutes(scraper)
+    time = str(minutes) if minutes else ""
+    if re.search(r"\bovernight\b", " ".join(steps + notes), re.I):
+        time = f"{time}, overnight" if time else "overnight"
+    servings = re.sub(r"\s*servings?$", "", safe(scraper.yields) or "")
+    host = urlparse(url).netloc.removeprefix("www.") if url else ""
+    source = clean(safe(scraper.site_name) or host)
+
+    lines = [
+        f"title: {title}",
+        "Meal: ",
+        "Tool: ",
+        "type: ",
+        f"time: {time}",
+        f"servings: {servings}",
+        "Diet: ",
+        "Meat: ",
+        "Cuisine: ",
+        f"source: {source}",
+        f"author: {clean(safe(scraper.author) or '')}",
+        f"web address: {url or ''}",
+        "",
+        "ingredients:",
+        *[f"- {i}" for i in ingredients],
+        "",
+        "instructions:",
+        *[f"{n}. {s}" for n, s in enumerate(steps, 1)],
+        "",
+        "notes:",
+        *notes,
+    ]
+
+    missing = [name for name, value in [
+        ("title", title), ("time", minutes), ("servings", servings),
+        ("ingredients", ingredients), ("instructions", steps),
+        ("author", safe(scraper.author)), ("web address", url),
+    ] if not value]
+    return title, lines, url, missing
+
+
+
+def already_converted(folder, title, url):
+    target = output_path(folder, title, "", unique=False)
+    return bool(url) and target.is_file() and \
+        f"web address: {url}" in target.read_text(encoding="utf-8").splitlines()
+
+
+def output_path(folder, title, fallback, unique=True):
+    """Name the file after the recipe without overwriting earlier (hand-edited) files."""
+    name = re.sub(r'[/\\:*?"<>|]', "-", title).strip(" .")[:100] or fallback
+    target, n = folder / f"{name}.txt", 2
+    while unique and target.exists():
+        target, n = folder / f"{name} ({n}).txt", n + 1
+    return target
+
+
+
 
 # Keyword rules for the starting selection: (tag, pattern, where to look).
 RULES = {
@@ -46,7 +234,7 @@ RULES = {
         ("Weeknight", r"weeknight", "all"),
         ("Datenight", r"date[- ]?night", "all"),
         ("One Pot", r"one[- ](pot|pan|skillet)", "all"),
-        ("Make-Ahead", r"make[- ]ahead|overnight|ahead of time|in advance", "all"),
+        ("Make-ahead", r"make[- ]ahead|overnight|ahead of time|in advance", "all"),
         ("Freezer-friendly", r"freezer[- ]friendly|freezes? (well|for up to)|can be frozen", "all"),
     ],
     # Diet is only selected when the page itself makes the claim: a missing
@@ -140,6 +328,7 @@ def to_txt(recipe):
         f"source: {clean('source')}",
         f"author: {clean('author')}",
         f"web address: {clean('web address')}",
+        f"image: {clean('image')}",
         "", "ingredients:", *[f"- {i}" for i in rows("ingredients")],
         "", "instructions:", *[f"{n}. {s}" for n, s in enumerate(rows("instructions"), 1)],
         "", "notes:", *rows("notes"),
@@ -153,44 +342,154 @@ SKIP_NAMES = {"template.html", "my recipes.html", "index.html"}
 def waiting_pages(source):
     """Saved pages in the folder, in name order (not the template or the compiled page)."""
     return sorted(p for p in source.iterdir()
-                  if p.is_file() and p.suffix.lower() in scrap.PAGE_TYPES
+                  if p.is_file() and p.suffix.lower() in PAGE_TYPES
                   and p.name.lower() not in SKIP_NAMES and not p.name.startswith("."))
 
 
 def import_page(name, data, folder):
     suffix = Path(name).suffix.lower()
-    if suffix not in scrap.PAGE_TYPES:
+    if suffix not in PAGE_TYPES:
         raise ValueError("not an .html or .webarchive file")
     with tempfile.TemporaryDirectory() as temp:
         page = Path(temp) / f"page{suffix}"
         page.write_bytes(data)
-        title, lines, url, _ = scrap.format_recipe(page)
-        html, _ = scrap.read_page(page)
+        title, lines, url, _ = format_recipe(page)
+        html, _ = read_page(page)
     recipe = parse_txt("\n".join(lines))
 
-    existing = scrap.output_path(folder, title, Path(name).stem, unique=False)
-    if scrap.already_converted(folder, title, url):
+    existing = output_path(folder, title, Path(name).stem, unique=False)
+    if already_converted(folder, title, url):
         # Reopen the saved version so earlier tags and hand edits are kept.
-        return {**parse_txt(existing.read_text(encoding="utf-8")), "file": existing.name}
+        saved = {**parse_txt(existing.read_text(encoding="utf-8")), "file": existing.name}
+        if not saved["image"]:  # tagged before pictures existed: add the picture now
+            scraper = scrape_html(html, org_url=url or UNKNOWN_URL, supported_only=False)
+            link = safe(scraper.image)
+            if link:
+                saved["image"] = urljoin(url or "", link)
+                localize_image(saved, data if suffix == ".webarchive" else None)
+                write_image_line(existing, saved["image"])
+        return saved
 
-    scraper = scrap.scrape_html(html, org_url=url or scrap.UNKNOWN_URL, supported_only=False)
+    scraper = scrape_html(html, org_url=url or UNKNOWN_URL, supported_only=False)
     hints = {
-        key: str(scrap.safe(method) or "") for key, method in [
+        key: str(safe(method) or "") for key, method in [
             ("category", scraper.category), ("keywords", scraper.keywords),
             ("cuisine", scraper.cuisine), ("diet", scraper.dietary_restrictions)]
     }
     recipe["tags"] = suggest(recipe, hints)
     recipe["file"] = ""
+    recipe["page"] = Path(name).name  # lets saving read the picture out of a .webarchive
+    link = safe(scraper.image)
+    recipe["image"] = urljoin(url or "", link) if link else ""
     return recipe
 
 
-def save(recipe, folder):
+# ---- pictures: saved into an "images" folder next to this script ----------------
+MAX_IMAGE_BYTES = 15 * 1024 * 1024
+AGENT = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+         "(KHTML, like Gecko) Version/17.0 Safari/605.1.15")
+MAGIC = [(b"\xff\xd8\xff", ".jpg"), (b"\x89PNG", ".png"), (b"GIF8", ".gif")]
+
+
+def image_kind(data):
+    """File extension for the image bytes, or None if this is not a picture."""
+    for prefix, ext in MAGIC:
+        if data.startswith(prefix):
+            return ext
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    if data[4:12] in (b"ftypavif", b"ftypavis"):
+        return ".avif"
+    return None
+
+
+def shrink(data, ext):
+    """Scale big photos down to 900 px and re-save as JPEG (needs Pillow; optional)."""
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        return data, ext
+    try:
+        picture = ImageOps.exif_transpose(Image.open(io.BytesIO(data)))
+        picture.thumbnail((900, 900))
+        out = io.BytesIO()
+        picture.convert("RGB").save(out, "JPEG", quality=82, optimize=True)
+        return out.getvalue(), ".jpg"
+    except Exception:
+        return data, ext  # a format Pillow can't read: keep the original
+
+
+def archive_picture(raw, url):
+    """The picture's bytes if a Safari .webarchive already contains it, else None."""
+    try:
+        archive = plistlib.loads(raw)
+    except Exception:
+        return None
+    for item in archive.get("WebSubresources", []):
+        if item.get("WebResourceURL") == url:
+            return item.get("WebResourceData")
+    return None
+
+
+def download(url, referer):
+    try:
+        import certifi
+        context = ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        context = None
+    request = urllib.request.Request(url, headers={
+        "User-Agent": AGENT, "Referer": referer or url,
+        "Accept": "image/avif,image/webp,image/*,*/*;q=0.8"})
+    with urllib.request.urlopen(request, timeout=20, context=context) as response:
+        data = response.read(MAX_IMAGE_BYTES + 1)
+    if len(data) > MAX_IMAGE_BYTES:
+        raise ValueError("picture is larger than 15 MB")
+    return data
+
+
+def localize_image(recipe, raw=None):
+    """Save the recipe's picture into the images folder; on failure keep its web link.
+    raw is the saved page's bytes when it is a .webarchive (it may hold the picture)."""
+    link = recipe.get("image", "").strip()
+    if not link.startswith(("http://", "https://")):
+        return
+    try:
+        data = (archive_picture(raw, link) if raw else None) or download(link, recipe.get("web address"))
+        ext = image_kind(data)
+        if not ext:
+            raise ValueError("not a picture")
+        data, ext = shrink(data, ext)
+        name = re.sub(r"[^a-z0-9]+", "-", recipe.get("title", "").lower()).strip("-") or "recipe"
+        (HERE / "images").mkdir(exist_ok=True)
+        (HERE / "images" / f"{name}{ext}").write_bytes(data)
+        recipe["image"] = f"images/{name}{ext}"
+    except Exception:
+        pass  # the recipe still saves, with the picture's web link
+
+
+def write_image_line(path, value):
+    """Add or replace the "image:" line in an existing recipe .txt."""
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    header = next((i for i, l in enumerate(lines) if not l.strip()), len(lines))  # header ends at a blank line
+    entry = f"image: {value}"
+    found = next((i for i in range(header) if lines[i].lower().startswith("image:")), None)
+    if found is not None:
+        lines[found] = entry
+    else:
+        at = next((i + 1 for i in range(header) if lines[i].lower().startswith("web address:")), 1)
+        lines.insert(at, entry)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def save(recipe, folder, source):
     folder.mkdir(parents=True, exist_ok=True)
+    page = source / Path(recipe.get("page") or "x").name
+    localize_image(recipe, page.read_bytes() if page.suffix.lower() == ".webarchive" and page.is_file() else None)
     name = Path(recipe.get("file") or "").name
     target = folder / name if name.endswith(".txt") else \
-        scrap.output_path(folder, recipe.get("title", ""), "recipe")
+        output_path(folder, recipe.get("title", ""), "recipe")
     target.write_text(to_txt(recipe), encoding="utf-8")
-    return target.name
+    return target.name, recipe.get("image", "")
 
 
 PAGE = r"""<!doctype html>
@@ -245,7 +544,8 @@ async function loadFolder(){
     if(recipes.length) show(0);
     say((recipes.length?recipes.length+" recipes waiting":"Nothing new in this folder")
       +(d.done?"; "+d.done+" already saved":"")
-      +(d.failed.length?". Could not read: "+d.failed.join(", "):"")+".");
+      +(d.failed.length?". Could not read: "+d.failed.join(", "):"")+"."
+      +(d.stopping?" Nothing new to add, so the tagger has stopped. You can close this tab.":""));
   }catch(e){say("Could not read the folder: "+e.message)}
 }
 async function load(files){
@@ -282,7 +582,7 @@ function show(i){
     card.append(row);
   }
   const fields=el("div",{className:"fields"});
-  for(const key of ["title","time","servings","source","author","web address"]){
+  for(const key of ["title","time","servings","source","author","web address","image"]){
     const input=el("input",{value:r[key],oninput:()=>{r[key]=input.value;changed()}});
     fields.append(el("label",{},[key,input]));
   }
@@ -297,10 +597,14 @@ function show(i){
 async function save(){
   const r=recipes[current]; if(!r) return;
   try{
-    r.file=(await api("/save",JSON.stringify(r))).file; r.saved=true;
+    const res=await api("/save",JSON.stringify(r)); r.file=res.file; r.image=res.image; r.saved=true;
     const next=recipes.findIndex(x=>!x.saved);
     if(next>=0){show(next);scrollTo(0,0)} else queue();
     say("Saved "+r.file);
+    if(next<0){
+      const done=await api("/finish","");
+      if(done.stopping) say("Saved "+r.file+". All recipes are done, so the tagger has stopped. You can close this tab.");
+    }
   }catch(e){say("Not saved: "+e.message)}
 }
 loadFolder();
@@ -317,6 +621,12 @@ addEventListener("beforeunload",e=>{if(recipes.some(r=>!r.saved)) e.preventDefau
 class Handler(BaseHTTPRequestHandler):
     folder = HERE / "recipes"
     source = HERE
+    keep_open = False
+
+    def stop_soon(self, message):
+        """Shut the server down a moment from now, after the page has its answer."""
+        print(message)
+        threading.Timer(1.5, self.server.shutdown).start()
 
     def reply(self, status, body, kind="application/json"):
         data = body.encode() if isinstance(body, str) else json.dumps(body).encode()
@@ -341,7 +651,11 @@ class Handler(BaseHTTPRequestHandler):
                     done += 1  # already saved as a .txt earlier
                 else:
                     recipes.append(r)
-            return self.reply(200, {"recipes": recipes, "done": done, "failed": failed})
+            stopping = not recipes and not self.keep_open
+            self.reply(200, {"recipes": recipes, "done": done, "failed": failed, "stopping": stopping})
+            if stopping:
+                self.stop_soon("Nothing new to add" + (f" ({done} already saved)." if done else "."))
+            return
         if self.path != "/":
             return self.reply(404, {"error": "not found"})
         page = PAGE.replace("__TOKEN__", TOKEN).replace("__TAGS__", json.dumps(TAGS))
@@ -354,8 +668,13 @@ class Handler(BaseHTTPRequestHandler):
             data = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             if self.path == "/import":
                 result = import_page(unquote(self.headers.get("X-Name", "")), data, self.folder)
+            elif self.path == "/finish":
+                result = {"stopping": not self.keep_open}
+                if result["stopping"]:
+                    self.stop_soon("All recipes saved.")
             elif self.path == "/save":
-                result = {"file": save(json.loads(data), self.folder)}
+                name, image = save(json.loads(data), self.folder, self.source)
+                result = {"file": name, "image": image}
             else:
                 return self.reply(404, {"error": "not found"})
             self.reply(200, result)
@@ -370,9 +689,11 @@ def main():
     parser = argparse.ArgumentParser(description="Tag recipes in your browser.")
     parser.add_argument("-o", "--output", type=Path, help="folder for the .txt files")
     parser.add_argument("-i", "--input", type=Path, help="folder of saved pages (default: next to this script)")
+    parser.add_argument("--keep-open", action="store_true", help="do not stop when there is nothing left to do")
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--port", type=int, default=0)
     args = parser.parse_args()
+    Handler.keep_open = args.keep_open
     if args.input:
         Handler.source = args.input.expanduser().resolve()
     if args.output:
@@ -386,6 +707,10 @@ def main():
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nStopped.")
+    else:
+        print("Stopped.")
+    finally:
+        server.server_close()
 
 
 if __name__ == "__main__":

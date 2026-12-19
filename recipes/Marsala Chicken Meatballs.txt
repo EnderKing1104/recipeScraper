@@ -10,6 +10,7 @@ Cuisine: Italian
 source: NYT Cooking
 author: Carolina Gelen
 web address: https://cooking.nytimes.com/recipes/1025875-marsala-chicken-meatballs
+image: images/marsala-chicken-meatballs.webp
 
 ingredients:
 - 2 large yellow onions (about 10 ounces each), finely chopped

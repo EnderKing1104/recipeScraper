@@ -21,6 +21,7 @@ Recipe file format (what recipe_app.py writes):
     source: Example Kitchen        (source, author and web address show under the notes;
     author: Jane Doe                the web address becomes a link)
     web address: https://example.com/lemon-chicken
+    image: images/lemon-garlic-chicken.jpg   (added by add_images.py; a web link also works)
 
     ingredients:
     - 4 chicken thighs
@@ -46,7 +47,7 @@ LIST_FIELDS = {
 }
 
 # Every tag the page offers as a filter, even before a recipe uses it. They are read from
-# TAGS in scrap.py (your own lists win); anything missing there is filled in from here.
+# TAGS in recipe_app.py (your own lists win); anything missing there is filled in from here.
 DEFAULT_TAGS = {
     "meal": ["Breakfast", "Lunch", "Dinner", "Dessert", "Party Favor", "Side"],
     "prep": ["Slow Cooker", "Oven", "Stovetop", "Sheetpan", "Grill"],
@@ -55,7 +56,7 @@ DEFAULT_TAGS = {
     "protein": ["Beef", "Pork", "Lamb", "Chicken", "Turkey", "Sausage", "Seafood", "Tofu", "Eggs"],
     "cuisine": ["Indian", "Mediterranean", "Asian", "Italian", "Latin"],
 }
-# These two groups always start in exactly this order and spelling, ahead of anything in scrap.py.
+# These two groups always start in exactly this order and spelling, ahead of anything in recipe_app.py.
 FIRST_TAGS = {
     "meal": ["Breakfast", "Lunch", "Dinner", "Dessert", "Party Favor"],
     "type": ["Weeknight", "Datenight", "One Pot", "Make-ahead", "Freezer-friendly"],
@@ -65,7 +66,7 @@ GROUP_FIELDS = {"meal": "meal", "tool": "prep", "type": "type", "diet": "diet",
 
 
 def load_tag_lists():
-    """Tag lists for the filters: scrap.py's TAGS first, then any defaults it lacks."""
+    """Tag lists for the filters: recipe_app.py's TAGS first, then any defaults it lacks."""
     tags = {field: list(FIRST_TAGS.get(field, [])) for field in DEFAULT_TAGS}
 
     def add(field, names):
@@ -74,22 +75,18 @@ def load_tag_lists():
             if name.lower() not in have:
                 tags[field].append(name)
                 have.add(name.lower())
-    source = "built-in lists (scrap.py not found next to build.py)"
     try:
-        tree = ast.parse((HERE / "scrap.py").read_text(encoding="utf-8"))
+        tree = ast.parse((HERE / "recipe_app.py").read_text(encoding="utf-8"))
         for node in tree.body:
             if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "TAGS" for t in node.targets):
                 for group, names in ast.literal_eval(node.value).items():
                     if group.lower() in GROUP_FIELDS:
                         add(GROUP_FIELDS[group.lower()], [tidy(n) for n in names])
-                source = "scrap.py"
-    except FileNotFoundError:
-        pass
     except (OSError, SyntaxError, ValueError):
-        source = "built-in lists (could not read TAGS in scrap.py)"
+        pass  # no readable recipe_app.py: the built-in lists are used
     for field, names in DEFAULT_TAGS.items():
         add(field, names)
-    return tags, source
+    return tags
 CREDIT_FIELDS = {"source": "source", "author": "author", "web address": "url"}
 SECTIONS = {"ingredients": "ingredients", "instructions": "steps", "notes": "notes"}
 
@@ -113,7 +110,7 @@ def parse_recipe(path):
         "title": "", "meal": [], "type": [], "prep": [], "diet": [], "protein": [], "cuisine": [],
         "time": None, "servings": None,
         "ingredients": [], "steps": [], "notes": "",
-        "source": "", "author": "", "url": "",
+        "source": "", "author": "", "url": "", "image": "",
     }
     warnings = []
     section, notes_lines = None, []
@@ -147,6 +144,11 @@ def parse_recipe(path):
                 recipe["time"] = int(digits.group()) if digits else None
             elif key == "servings":
                 recipe["servings"] = int(value) if value.isdigit() else (value or None)
+            elif key == "image":
+                if re.match(r"^[a-z][a-z0-9+.-]*:", value, re.I) and not value.lower().startswith(("http://", "https://")):
+                    warnings.append("image must be a web link or a file path; ignored")
+                else:
+                    recipe["image"] = value
             elif key in CREDIT_FIELDS:
                 recipe[CREDIT_FIELDS[key]] = value
             else:
@@ -209,13 +211,12 @@ def main():
         seen.add(recipe["id"])
         recipes.append(recipe)
 
-    tags, tag_source = load_tag_lists()
+    tags = load_tag_lists()
     for field, names in tags.items():
         known = {n.lower(): n for n in names}  # spelling from your lists; tags only recipes use come last
         for r in recipes:
             r[field] = list(dict.fromkeys(known.setdefault(t.lower(), t) for t in r[field]))
         tags[field] = list(known.values())
-    print(f"Tag lists: {tag_source}")
 
     recipes.sort(key=lambda r: r["title"].lower())
     # "</" would end the <script> block early, so escape it

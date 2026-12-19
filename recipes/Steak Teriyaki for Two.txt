@@ -10,6 +10,7 @@ Cuisine: Asian
 source: America's Test Kitchen
 author: Alli Berkey
 web address: https://www.americastestkitchen.com/recipes/9793-steak-teriyaki-for-two
+image: images/steak-teriyaki-for-two.jpg
 
 ingredients:
 - 5 tablespoons packed light brown sugar

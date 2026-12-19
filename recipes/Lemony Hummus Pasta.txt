@@ -10,6 +10,7 @@ Cuisine: Mediterranean
 source: NYT Cooking
 author: Christian Reynoso
 web address: https://cooking.nytimes.com/recipes/1026281-lemony-hummus-pasta
+image: images/lemony-hummus-pasta.webp
 
 ingredients:
 - Salt

@@ -10,6 +10,7 @@ Cuisine:
 source: Land O'Lakes\
 author: Land O'Lakes
 web address: https://www.landolakes.com/recipe/9782/salted-caramel-thumbprint-cookies/
+image: images/salted-caramel-thumbprint-cookies.jpg
 
 ingredients:
 - Cookie:

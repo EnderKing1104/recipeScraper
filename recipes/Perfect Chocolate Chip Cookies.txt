@@ -10,6 +10,7 @@ Cuisine:
 source: America's Test Kitchen
 author: Charles Kelsey
 web address: https://www.americastestkitchen.com/recipes/4737-perfect-chocolate-chip-cookies
+image: images/perfect-chocolate-chip-cookies.webp
 
 ingredients:
 - 1 3/4 cups unbleached all-purpose flour (8 3/4 ounces/248 grams)

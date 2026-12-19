@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <meta name="recipe-template" content="4">
 <title>My Recipes</title>
 <style>
@@ -58,10 +59,11 @@
     box-shadow: var(--shadow); text-align: left; padding: 0; cursor: pointer; font: inherit; color: inherit;
     display: flex; flex-direction: column; transition: transform .12s ease;
   }
-  .card:hover { transform: translateY(-2px); }
+  @media (hover: hover) { .card:hover { transform: translateY(-2px); } }
   .card-top {
-    height: 84px; display: flex; align-items: center; justify-content: center; font-size: 38px;
+    height: 150px; display: flex; align-items: center; justify-content: center; font-size: 46px; overflow: hidden;
   }
+  .card-top img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .card-body { padding: 14px 16px 16px; display: grid; gap: 8px; }
   .card h2 { font: 600 18px/1.25 "New York", Georgia, serif; margin: 0; }
   .meta { color: var(--muted); font-size: 13px; display: flex; gap: 10px; flex-wrap: wrap; }
@@ -74,14 +76,16 @@
     max-height: calc(100dvh - 24px); background: var(--surface); color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.35);
   }
   dialog::backdrop { background: rgba(20,14,8,.5); }
-  .d-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 22px 24px 0; }
-  .d-head h2 { font: 700 26px/1.15 "New York", Georgia, serif; margin: 0; }
+  .d-bar { position: sticky; top: 0; z-index: 2; display: flex; justify-content: flex-end; height: 0; padding: 0 24px; }
+  .d-head { padding: 22px 170px 0 24px; }
+  .d-head h2 { font: 700 26px/1.15 "New York", Georgia, serif; margin: 0; overflow-wrap: anywhere; }
+  .d-image { width: 100%; max-height: 300px; object-fit: cover; border-radius: 12px; display: block; }
   .close { border: none; background: var(--chip); color: var(--ink); width: 36px; height: 36px; border-radius: 50%; font-size: 18px; cursor: pointer; flex: none; }
   .d-body { padding: 10px 24px 26px; display: grid; gap: 18px; }
   .d-body h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
   .ing { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
   .ing label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
-  .ing input { margin-top: 5px; accent-color: var(--accent); }
+  .ing input { margin-top: 5px; accent-color: var(--accent); flex: none; }
   .ing input:checked + span { text-decoration: line-through; color: var(--muted); }
   ol.steps { padding-left: 22px; margin: 0; display: grid; gap: 8px; }
   .notes { white-space: pre-wrap; color: var(--muted); }
@@ -97,7 +101,7 @@
   .more[open] > summary::after { content: "\25B4"; }
   .more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .more .filters { margin: 12px 0 0; }
-  .d-actions { display: flex; gap: 8px; align-items: center; flex: none; }
+  .d-actions { display: flex; gap: 8px; align-items: center; position: relative; top: 22px; }
   .printbtn {
     border: 1px solid var(--line); background: var(--chip); color: var(--ink); height: 36px;
     padding: 0 14px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer;
@@ -109,13 +113,49 @@
     html.print-recipe body { background: #fff; color: #000; padding: 0; }
     html.print-recipe .wrap, html.print-recipe dialog { display: none !important; }
     html.print-recipe #print-area { display: block; }
-    html.print-recipe #print-area { padding: 0.6in; }
+    /* 1 inch margins: left and right as padding; top and bottom as spacer rows that repeat on every page. */
+    html.print-recipe #print-area { padding: 0 1in; }
+    .print-page { width: 100%; border-collapse: collapse; }
+    .print-page td { padding: 0; }
+    .print-gap { height: 1in; }
     #print-area h1 { font-size: 26px; margin: 0 0 4px; }
     #print-area .d-body { padding: 0; }
     #print-area .meta, #print-area .notes, #print-area .credit { color: #333; }
     #print-area .d-body h3 { color: #555; }
-    #print-area section { break-inside: avoid; }
+    #print-area .d-image { display: none; }
+    #print-area li { break-inside: avoid; }
+    #print-area h3 { break-after: avoid; }
     #print-area .credit a { color: #000; }
+  }
+
+  /* Touch screens: roomier tap targets, no sticky hover, no double-tap zoom delay. */
+  button, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  dialog { overscroll-behavior: contain; }
+  html.modal-open { overflow: hidden; }
+  @media (pointer: coarse) {
+    .chip { padding: 9px 15px; }
+    .more > summary { padding: 9px 15px; }
+    .ing input { width: 20px; height: 20px; margin-top: 4px; }
+    .ing label { padding: 3px 0; }
+  }
+  /* Phones */
+  @media screen and (max-width: 640px) {
+    body { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+    header { padding-top: 20px; }
+    h1 { font-size: 26px; }
+    .filters { gap: 14px; }
+    .group-label { min-width: 100%; }
+    .grid { grid-template-columns: 1fr; }
+    dialog {
+      width: 100%; max-width: 100%; margin: auto 0 0; max-height: 92dvh;
+      border-radius: 18px 18px 0 0;
+    }
+    .d-bar { height: auto; padding: 10px 14px 4px; background: var(--surface); border-radius: 18px 18px 0 0; }
+    .d-actions { top: 0; }
+    .d-head { padding: 6px 18px 0; }
+    .d-head h2 { font-size: 23px; }
+    .d-body { padding: 10px 18px calc(28px + env(safe-area-inset-bottom)); }
+    .d-image { max-height: 220px; }
   }
 </style>
 </head>
@@ -123,7 +163,7 @@
 <div class="wrap">
   <header>
     <h1>My Recipes</h1>
-    <input id="q" class="search" type="search" placeholder="Search titles, ingredients, instructions, notes, sources…" aria-label="Search recipes">
+    <input id="q" class="search" type="search" placeholder="Search recipes, ingredients, sources…" aria-label="Search recipes">
     <div class="filters" id="filters"></div>
     <details class="more" id="more">
       <summary id="more-label">More filters</summary>
@@ -146,13 +186,13 @@
 </div>
 
 <dialog id="dlg" aria-labelledby="d-title">
-  <div class="d-head">
-    <h2 id="d-title"></h2>
+  <div class="d-bar">
     <div class="d-actions">
       <button class="printbtn" id="dprint" type="button">Print</button>
       <button class="close" id="dclose" type="button" aria-label="Close">✕</button>
     </div>
   </div>
+  <div class="d-head"><h2 id="d-title"></h2></div>
   <div class="d-body" id="dbody"></div>
 </dialog>
 
@@ -309,7 +349,15 @@
     if (!list.length) { grid.appendChild(el("p", { "class": "empty", text: "No recipes match. Try clearing a filter." })); return; }
     list.forEach(function (r) {
       var hue = hueFor(r);
-      var top = el("div", { "class": "card-top", "aria-hidden": "true", text: emojiFor(r) });
+      var top = el("div", { "class": "card-top", "aria-hidden": "true" });
+      if (r.image) {
+        // The recipe's picture; if it can't load, fall back to the meal icon.
+        var img = el("img", { src: r.image, alt: "", loading: "lazy", referrerpolicy: "no-referrer" });
+        img.addEventListener("error", function () { img.remove(); top.textContent = emojiFor(r); });
+        top.appendChild(img);
+      } else {
+        top.textContent = emojiFor(r);
+      }
       top.style.background = "hsl(" + hue + " 55% 88%)";
       if (window.matchMedia("(prefers-color-scheme: dark)").matches) top.style.background = "hsl(" + hue + " 25% 26%)";
       var meta = el("div", { "class": "meta" });
@@ -336,6 +384,11 @@
     if (r.servings) meta.push("Serves " + r.servings);
     if (r.prep.length) meta.push(r.prep.map(cap).join(", "));
     if (r.diet.length) meta.push(r.diet.map(cap).join(", "));
+    if (r.image) {
+      var pic = el("img", { "class": "d-image", src: r.image, alt: "", referrerpolicy: "no-referrer" });
+      pic.addEventListener("error", function () { pic.remove(); });
+      body.appendChild(pic);
+    }
     body.appendChild(el("div", { "class": "meta", text: meta.join("  ·  ") }));
     if (r.ingredients.length) {
       var ul = el("ul", { "class": "ing" });
@@ -347,7 +400,7 @@
     if (r.steps.length) {
       var ol = el("ol", { "class": "steps" });
       r.steps.forEach(function (s) { ol.appendChild(el("li", { text: s })); });
-      body.appendChild(el("section", {}, [el("h3", { text: "Steps" }), ol]));
+      body.appendChild(el("section", {}, [el("h3", { text: "Instructions" }), ol]));
     }
     if (r.notes) body.appendChild(el("section", {}, [el("h3", { text: "Notes" }), el("div", { "class": "notes", text: r.notes })]));
     var credit = [];
@@ -361,10 +414,14 @@
     }
     if (credit.length) body.appendChild(el("div", { "class": "credit" }, credit));
     if (!dlg.open) dlg.showModal();
+    document.documentElement.classList.add("modal-open");
     if (push) history.replaceState(null, "", "#" + id);
   }
   function closeRecipe() { if (dlg.open) dlg.close(); }
-  dlg.addEventListener("close", function () { history.replaceState(null, "", location.pathname + location.search); });
+  dlg.addEventListener("close", function () {
+    document.documentElement.classList.remove("modal-open");
+    history.replaceState(null, "", location.pathname + location.search);
+  });
   dlg.addEventListener("click", function (e) { if (e.target === dlg) closeRecipe(); });
   document.getElementById("dclose").addEventListener("click", closeRecipe);
 
@@ -375,8 +432,14 @@
     var copy = document.getElementById("dbody").cloneNode(true);
     copy.removeAttribute("id");
     area.innerHTML = "";
-    area.appendChild(el("h1", { text: document.getElementById("d-title").textContent }));
-    area.appendChild(copy);
+    var gap = function () { return el("tr", {}, [el("td", {}, [el("div", { "class": "print-gap" })])]); };
+    area.appendChild(el("table", { "class": "print-page" }, [
+      el("thead", {}, [gap()]),
+      el("tfoot", {}, [gap()]),
+      el("tbody", {}, [el("tr", {}, [el("td", {}, [
+        el("h1", { text: document.getElementById("d-title").textContent }), copy
+      ])])])
+    ]));
     document.documentElement.classList.add("print-recipe");
   }
   function clearPrint() {

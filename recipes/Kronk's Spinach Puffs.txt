@@ -10,6 +10,7 @@ Cuisine:
 source: Magically Allergy Friendly
 author: Vee Zarate
 web address: https://magicallyallergyfriendly.com/kronks-spinach-puffs/
+image: images/kronk-s-spinach-puffs.jpg
 
 ingredients:
 - 1 package Sweet Loren’s puff pastry dough (thawed)

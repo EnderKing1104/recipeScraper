@@ -10,6 +10,7 @@ Cuisine:
 source: Frolic and Fare
 author: All recipes by Sarah Buckley
 web address: https://frolicandfare.com/rose-petal-cardamom-shortbread/
+image: images/rose-petal-cardamom-shortbread.png
 
 ingredients:
 - Cookies:

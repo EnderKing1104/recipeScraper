@@ -10,6 +10,7 @@ Cuisine:
 source: America's Test Kitchen
 author: Sebastian Nava
 web address: https://www.americastestkitchen.com/recipes/10755-slow-cooker-sweet-and-tangy-pulled-chicken
+image: images/slow-cooker-sweet-and-tangy-pulled-chicken.jpg
 
 ingredients:
 - 1 onion, chopped fine
