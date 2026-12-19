@@ -224,6 +224,13 @@ def main():
     tag_payload = json.dumps(tags, ensure_ascii=False).replace("</", "<\\/")
     html = template.replace("__RECIPES_JSON__", payload).replace("__TAGS_JSON__", tag_payload)
     out.write_text(html, encoding="utf-8")
+    local = sorted({r["image"] for r in recipes if r["image"] and not r["image"].lower().startswith(("http://", "https://"))})
+    for name in local:
+        if not (out.resolve().parent / name).is_file():
+            print(f"  warning: picture file not found next to the page: {name}")
+    if local:
+        print(f"Pictures: {len(local)} recipes use files from the images folder. When you publish, upload that folder\n"
+              f"next to {out.name}, or the pictures will not appear (this is the usual reason they are missing on a phone).")
     print(f"Built {out.resolve()} with {len(recipes)} recipes.\nOpen that file (not an older recipes.html or My Recipes.html).")
 
 
